@@ -59,7 +59,7 @@ jobs:
       - working-directory: packages/android
         run: |
           if [ "$GITHUB_REF" = refs/heads/dev ]; then
-            ./gradlew :app:assembleRelease -Paiostreams.compressLibs=true -Paiostreams.versionCode=$(( ($(date -u +%s) - 1704067200) / 60 ))
+            ./gradlew :app:assembleRelease -Paiostreams.homatics=true -Paiostreams.compressLibs=true -Paiostreams.versionCode=$(( ($(date -u +%s) - 1704067200) / 60 ))
           else
             ./gradlew :app:assembleDebug
           fi

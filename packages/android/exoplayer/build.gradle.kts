@@ -6,7 +6,7 @@ android {
     namespace = "io.github.viren070.aiostreams.exoplayer"
 
     defaultConfig {
-        ndk.abiFilters += shippedAbis
+        ndk.abiFilters += project.shippedAbis
     }
 
     externalNativeBuild {
@@ -18,6 +18,7 @@ android {
 }
 
 dependencies {
+    compileOnly("androidx.annotation:annotation-jvm:1.9.1")
     testImplementation("junit:junit:4.13.2")
     implementation(project(":playback"))
     api(libs.androidx.media3.exoplayer)
