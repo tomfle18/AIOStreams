@@ -1,7 +1,11 @@
 // Derived from Arc DecodeOrderPtsVideoRenderer. See ARC.md.
 package io.github.viren070.aiostreams.exoplayer.compat
 
+import android.os.Build
 import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.FormatHolder
@@ -11,6 +15,20 @@ import java.nio.ByteBuffer
 
 internal class FormatVideoRenderer(builder: MediaCodecVideoRenderer.Builder) : MediaCodecVideoRenderer(builder) {
     private var timestamps: DecodeOrderTimestamps? = null
+
+    // The YYJ on Android 14 loses MPEG-4 Part 2 B pictures even after PTS repair.
+    // Keep hardware fallback and leave all other devices, secure tracks and codecs alone.
+    override fun getDecoderInfos(
+        mediaCodecSelector: MediaCodecSelector, format: Format, requiresSecureDecoder: Boolean,
+    ): List<MediaCodecInfo> {
+        val codecs = super.getDecoderInfos(mediaCodecSelector, format, requiresSecureDecoder)
+        if (format.sampleMimeType != MimeTypes.VIDEO_MP4V || requiresSecureDecoder ||
+            Build.DEVICE != "YYJ" || Build.VERSION.SDK_INT != 34 ||
+            codecs.firstOrNull()?.name != "c2.amlogic.mpeg4.decoder" ||
+            format.width !in 1..960 || format.height !in 1..576 || format.frameRate > 30f
+        ) return codecs
+        return codecs.sortedByDescending { it.name == "c2.android.mpeg4.decoder" }
+    }
 
     override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
         val result = super.onInputFormatChanged(formatHolder)
