@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <string.h>
 
+extern int valid_rpu(const uint8_t *, size_t);
+
 typedef struct DoviRpu DoviRpu;
 typedef struct {
     const uint8_t *data;
@@ -70,6 +72,7 @@ static int put_rpu_81(uint8_t **out, const uint8_t *unit, const uint8_t *header,
     const uint8_t *rpu_81 = last.out;
     size_t length_81 = last.out_length;
     if (length != last.in_length || memcmp(header, last.in, length)) {
+        if (!valid_rpu(header, length)) return 0;
         DoviRpu *rpu = dovi.parse_unspec62_nalu(header, length);
         if (!rpu) return 0;
         if (dovi.convert_rpu_with_mode(rpu, MODE_TO_81) == 0) data = dovi.write_unspec62_nalu(rpu);

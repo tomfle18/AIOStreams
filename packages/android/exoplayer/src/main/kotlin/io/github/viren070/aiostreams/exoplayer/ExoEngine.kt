@@ -678,6 +678,10 @@ class ExoEngine(private val context: Context) : Engine {
             main.post { if (found.uri.toString() == url) subtitles.loadFonts(found) }
         }
 
+        override val needsHdr10Base: Boolean
+            get() = android.view.Display.HdrCapabilities.HDR_TYPE_HDR10 in caps.hdrTypes &&
+                android.view.Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS !in caps.hdrTypes
+
         override fun route(profile: Int) = dolbyVisionRoute(profile, caps, useDolbyVision)
 
         override fun routed(codecs: String, route: DolbyVisionRoute) {
@@ -798,7 +802,10 @@ class ExoEngine(private val context: Context) : Engine {
             format: Format,
             decoderReuseEvaluation: DecoderReuseEvaluation?,
         ) {
-            if (format.frameRate > 0) listener?.onVideo(frameRate = format.frameRate.toDouble())
+            if (format.frameRate > 0) {
+                val fields = format.frameRate in 24.9f..30.1f && io.github.viren070.aiostreams.exoplayer.compat.VideoInterlace.isInterlaced(format)
+                listener?.onVideo(frameRate = format.frameRate.toDouble() * if (fields) 2 else 1)
+            }
             subtitles.setHdr(isHdr(format))
             routeVideo()
             upscaler?.setFrameRate(format.frameRate.coerceAtLeast(0f))

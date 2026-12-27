@@ -51,6 +51,8 @@ internal class MatroskaReader(private val host: MatroskaHost, private val uri: U
     @Volatile
     private var seekMap: SeekMap? = null
 
+    fun dvCompatibility(track: Int) = matroska.dvCompatibility[track] ?: -1
+
     override fun sniff(input: ExtractorInput) = matroska.sniff(input)
 
     override fun init(output: ExtractorOutput) {

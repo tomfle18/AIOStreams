@@ -12,6 +12,8 @@ internal enum class DolbyVisionRoute(val label: String) {
 }
 
 internal interface DolbyVisionRouter {
+    val needsHdr10Base: Boolean
+
     fun route(profile: Int): DolbyVisionRoute
 
     fun routed(codecs: String, route: DolbyVisionRoute)

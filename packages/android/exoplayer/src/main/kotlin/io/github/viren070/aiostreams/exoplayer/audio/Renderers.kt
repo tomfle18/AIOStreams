@@ -2,6 +2,9 @@ package io.github.viren070.aiostreams.exoplayer.audio
 
 import android.content.Context
 import android.os.Handler
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
+import io.github.viren070.aiostreams.exoplayer.compat.FormatVideoRenderer
 import androidx.annotation.OptIn
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -15,6 +18,23 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 internal class Renderers(context: Context, private val audio: AudioOutput) : DefaultRenderersFactory(context) {
     init {
         setEnableDecoderFallback(true)
+    }
+
+    override fun buildVideoRenderers(
+        context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean, eventHandler: Handler, eventListener: VideoRendererEventListener,
+        allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>,
+    ) {
+        out += FormatVideoRenderer(
+            MediaCodecVideoRenderer.Builder(context)
+                .setCodecAdapterFactory(codecAdapterFactory)
+                .setMediaCodecSelector(mediaCodecSelector)
+                .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
+                .setEnableDecoderFallback(enableDecoderFallback)
+                .setEventHandler(eventHandler)
+                .setEventListener(eventListener)
+                .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY),
+        )
     }
 
     override fun buildAudioSink(

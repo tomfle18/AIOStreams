@@ -10,7 +10,7 @@ import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
-import androidx.media3.extractor.avi.AviExtractor
+import io.github.viren070.aiostreams.exoplayer.compat.AviTrackFormatExtractorsFactory
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
@@ -26,7 +26,7 @@ internal interface ExtractorHost : MatroskaHost, DolbyVisionRouter {
 }
 
 /**
- * Media3's extractors, with Matroska's read by [MatroskaReader], AVI's audio cut into [AudioFrames], and every one's
+ * Media3's extractors, with Matroska's read by [MatroskaReader], AVI handled by [AviTrackFormatExtractorsFactory], and every one's
  * tracks and seek map told to [host].
  */
 @OptIn(UnstableApi::class)
@@ -36,10 +36,12 @@ internal class Extractors(private val host: ExtractorHost) : ExtractorsFactory {
         // Far enough into a high-bitrate file to find its first and last timestamps, for its length.
         .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE)
 
-    override fun createExtractors() = tapped(defaults.createExtractors(), null)
+    private val formats = AviTrackFormatExtractorsFactory(defaults)
+
+    override fun createExtractors() = tapped(formats.createExtractors(), null)
 
     override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>) =
-        tapped(defaults.createExtractors(uri, responseHeaders), uri)
+        tapped(formats.createExtractors(uri, responseHeaders), uri)
 
     override fun setSubtitleParserFactory(subtitleParserFactory: SubtitleParser.Factory) = apply {
         defaults.setSubtitleParserFactory(subtitleParserFactory)
@@ -59,8 +61,6 @@ internal class Extractors(private val host: ExtractorHost) : ExtractorsFactory {
 
 @OptIn(UnstableApi::class)
 private class Tapped(private val extractor: Extractor, private val host: ExtractorHost) : Extractor by extractor {
-    private val audioFrames = ArrayList<AudioFrames>()
-
     override fun init(output: ExtractorOutput) {
         val told = object : ExtractorOutput by output {
             override fun seekMap(seekMap: SeekMap) {
@@ -68,16 +68,10 @@ private class Tapped(private val extractor: Extractor, private val host: Extract
                 output.seekMap(seekMap)
             }
         }
-        val tracks = told.filterTracks(C.TRACK_TYPE_VIDEO) { _, track -> DolbyVisionTrack(FrameTimes(track), host) }
-        extractor.init(
-            if (extractor !is AviExtractor) tracks
-            else tracks.filterTracks(C.TRACK_TYPE_AUDIO) { _, track -> AudioFrames(track).also(audioFrames::add) },
-        )
-    }
-
-    override fun seek(position: Long, timeUs: Long) {
-        audioFrames.forEach(AudioFrames::reset)
-        extractor.seek(position, timeUs)
+        val tracks = told.filterTracks(C.TRACK_TYPE_VIDEO) { id, track ->
+            DolbyVisionTrack(FrameTimes(track), host, (extractor as? MatroskaReader)?.dvCompatibility(id) ?: -1)
+        }
+        extractor.init(tracks)
     }
 
     override fun getUnderlyingImplementation(): Extractor = extractor.underlyingImplementation

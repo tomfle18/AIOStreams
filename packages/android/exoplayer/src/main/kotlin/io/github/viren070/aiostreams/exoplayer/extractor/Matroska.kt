@@ -63,6 +63,7 @@ internal class Matroska(private val attachments: (position: Long, length: Long?)
     private val zlibTracks = HashSet<Long>()
 
     /** Each track's DefaultDuration, which Media3 makes no frame rate of. */
+    val dvCompatibility = HashMap<Int, Int>()
     private val frameDurations = HashMap<Long, Long>()
 
     /** Before this cluster, only [readBackTrack]'s blocks are read. */
@@ -129,6 +130,7 @@ internal class Matroska(private val attachments: (position: Long, length: Long?)
             CONTENT_COMPRESSION -> if (algorithm == ZLIB) entry.zlib = true
             TRACK_ENTRY -> if (entry.number >= 0) {
                 if (entry.zlib) zlibTracks += entry.number
+                entry.dvId?.let { dvCompatibility[entry.number.toInt()] = it }
                 if (entry.frameDurationNs > 0) frameDurations[entry.number] = entry.frameDurationNs
             }
         }
@@ -139,6 +141,7 @@ internal class Matroska(private val attachments: (position: Long, length: Long?)
         when (id) {
             TIMECODE_SCALE -> timecodeScale = value
             TRACK_NUMBER -> entry.number = value
+            0x41E7 -> entry.dvConfig = value == 0x64766343L || value == 0x64767643L // dvcC or dvvC
             DEFAULT_DURATION -> entry.frameDurationNs = value
             CONTENT_COMPRESSION_ALGORITHM -> {
                 algorithm = value
@@ -155,6 +158,12 @@ internal class Matroska(private val attachments: (position: Long, length: Long?)
     }
 
     override fun binaryElement(id: Int, contentSize: Int, input: ExtractorInput) {
+        if (id == 0x41ED && entry.dvConfig && contentSize >= 5) {
+            val header = ByteArray(5)
+            input.peekFully(header, 0, header.size)
+            input.resetPeekPosition()
+            entry.dvId = io.github.viren070.aiostreams.exoplayer.compat.DolbyVisionBaseLayerColor.compatibilityId(header)
+        }
         if (id == SEEK_ID && contentSize in 1..4) {
             input.peekFully(varint, 0, contentSize)
             input.resetPeekPosition()
@@ -264,6 +273,8 @@ internal class Matroska(private val attachments: (position: Long, length: Long?)
 
     private class TrackEntry {
         var number = -1L
+        var dvId: Int? = null
+        var dvConfig = false
         var zlib = false
         var frameDurationNs = -1L
     }
