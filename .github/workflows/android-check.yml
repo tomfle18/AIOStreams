@@ -16,7 +16,7 @@ on:
 
 concurrency:
   group: android-check-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -57,10 +57,15 @@ jobs:
           pinned() { sed -n "s/^$1 = \"\(.*\)\"/\1/p" packages/android/gradle/libs.versions.toml; }
           "$sdkmanager" --install "platforms;android-37.2" "ndk;$(pinned android-ndk)" "cmake;$(pinned android-cmake)" >/dev/null
       - working-directory: packages/android
-        run: ./gradlew :app:assembleDebug
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/dev ]; then
+            ./gradlew :app:assembleRelease -Paiostreams.compressLibs=true -Paiostreams.versionCode=$(( ($(date -u +%s) - 1704067200) / 60 ))
+          else
+            ./gradlew :app:assembleDebug
+          fi
       - if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev'
         uses: actions/upload-artifact@v7
         with:
-          name: aiostreams-android-debug
-          path: packages/android/app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+          name: aiostreams-android-${{ github.ref_name == 'dev' && 'unsigned' || 'debug' }}
+          path: packages/android/app/build/outputs/apk/**/${{ github.ref_name == 'dev' && 'app-armeabi-v7a-release*.apk' || '*.apk' }}
           compression-level: 0
