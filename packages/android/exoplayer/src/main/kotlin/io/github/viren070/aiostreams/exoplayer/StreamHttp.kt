@@ -117,7 +117,7 @@ private class StreamIssuers(roots: Collection<java.security.cert.Certificate>) :
     companion object {
         private val issuers = LruCache<String, X509Certificate>(32)
         // id-ad-caIssuers followed by a uniformResourceIdentifier (context tag 6).
-        private val marker = byteArrayOf(6, 8, 43, 6, 1, 5, 5, 7, 48, 2, 0x86)
+        private val marker = byteArrayOf(6, 8, 43, 6, 1, 5, 5, 7, 48, 2, 0x86.toByte())
         private fun issuerUrl(cert: X509Certificate): String? {
             val der = cert.getExtensionValue("1.3.6.1.5.5.7.1.1") ?: return null
             val start = (0 until der.size - marker.size).firstOrNull { i ->
