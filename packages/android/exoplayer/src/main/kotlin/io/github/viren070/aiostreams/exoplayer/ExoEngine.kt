@@ -28,7 +28,6 @@ import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSourceUtil
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
@@ -91,8 +90,8 @@ import kotlinx.serialization.json.put
 class ExoEngine(private val context: Context) : Engine {
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor { Thread(it, "exo-loader") }
-    private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
-    private val link = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setReadTimeoutMs(0)
+    private val http = StreamHttp(context)
+    private val link = StreamHttp(context, 0)
     private val cache = StreamCache(context, http, link)
     private val data = DefaultDataSource.Factory(context, cache.factory)
     private val frames = VideoFrames()
